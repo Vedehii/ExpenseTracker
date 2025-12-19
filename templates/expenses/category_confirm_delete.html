@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Category - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="confirm-card">
+        <div class="confirm-icon">⚠️</div>
+        <h1 class="confirm-title">Delete Category?</h1>
+        <p class="confirm-message">
+            Are you sure you want to delete "{{ category.name }}"? Expenses with this category will be uncategorized.
+        </p>
+        
+        <form method="post" class="confirm-actions">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">Yes, Delete</button>
+            <a href="{% url 'category_list' %}" class="btn btn-outline">Cancel</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

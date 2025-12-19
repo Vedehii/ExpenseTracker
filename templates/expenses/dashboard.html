@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="page-header">
+        <h1 class="page-title">Dashboard</h1>
+        <a href="{% url 'expense_create' %}" class="btn btn-primary">Add Expense</a>
+    </div>
+    
+    <!-- Statistics Cards -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon stat-icon-primary">💰</div>
+            <div class="stat-content">
+                <div class="stat-label">Total Expenses</div>
+                <div class="stat-value">${{ total_expenses|floatformat:2 }}</div>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon stat-icon-success">📅</div>
+            <div class="stat-content">
+                <div class="stat-label">This Month</div>
+                <div class="stat-value">${{ monthly_expenses|floatformat:2 }}</div>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon stat-icon-info">📊</div>
+            <div class="stat-content">
+                <div class="stat-label">Total Transactions</div>
+                <div class="stat-value">{{ expense_count }}</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Charts Section -->
+    <div class="dashboard-grid">
+        <!-- Category Breakdown -->
+        <div class="dashboard-card">
+            <h2 class="card-title">Top Categories This Month</h2>
+            {% if category_breakdown %}
+            <div class="category-list">
+                {% for item in category_breakdown %}
+                <div class="category-item">
+                    <div class="category-item-name">
+                        {% if item.category__name %}
+                            {{ item.category__name }}
+                        {% else %}
+                            Uncategorized
+                        {% endif %}
+                    </div>
+                    <div class="category-item-amount">${{ item.total|floatformat:2 }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-chart">
+                <p>No expenses this month</p>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Monthly Trend -->
+        <div class="dashboard-card">
+            <h2 class="card-title">6-Month Trend</h2>
+            {% if monthly_trend %}
+            <div class="chart-container">
+                <canvas id="trendChart"></canvas>
+            </div>
+            {% else %}
+            <div class="empty-chart">
+                <p>Not enough data to show trend</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Recent Expenses -->
+    <div class="dashboard-card">
+        <div class="card-header">
+            <h2 class="card-title">Recent Expenses</h2>
+            <a href="{% url 'expense_list' %}" class="btn btn-sm btn-outline">View All</a>
+        </div>
+        
+        {% if recent_expenses %}
+        <div class="recent-list">
+            {% for expense in recent_expenses %}
+            <div class="recent-item">
+                <div class="recent-details">
+                    <div class="recent-description">{{ expense.description }}</div>
+                    <div class="recent-meta">
+                        {{ expense.date|date:"M d, Y" }}
+                        {% if expense.category %}
+                        • {{ expense.category.name }}
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="recent-amount">${{ expense.amount|floatformat:2 }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>No expenses yet. Start tracking your expenses!</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if monthly_trend %}
+<script>
+    // Simple chart implementation
+    document.addEventListener('DOMContentLoaded', function() {
+        const canvas = document.getElementById('trendChart');
+        const ctx = canvas.getContext('2d');
+        
+        const data = [
+            {% for item in monthly_trend %}
+            { month: '{{ item.month|date:"M Y" }}', amount: {{ item.total|default:0 }} },
+            {% endfor %}
+        ];
+        
+        // Set canvas size
+        canvas.width = canvas.offsetWidth;
+        canvas.height = 250;
+        
+        if (data.length > 0) {
+            drawChart(ctx, canvas, data);
+        }
+    });
+    
+    function drawChart(ctx, canvas, data) {
+        const padding = 40;
+        const chartWidth = canvas.width - padding * 2;
+        const chartHeight = canvas.height - padding * 2;
+        
+        // Find max value
+        const maxValue = Math.max(...data.map(d => d.amount), 1);
+        const stepX = chartWidth / (data.length - 1 || 1);
+        
+        // Draw axes
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.lineWidth = 1;
+        
+        // Y-axis
+        ctx.beginPath();
+        ctx.moveTo(padding, padding);
+        ctx.lineTo(padding, canvas.height - padding);
+        ctx.stroke();
+        
+        // X-axis
+        ctx.beginPath();
+        ctx.moveTo(padding, canvas.height - padding);
+        ctx.lineTo(canvas.width - padding, canvas.height - padding);
+        ctx.stroke();
+        
+        // Draw line
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        
+        data.forEach((point, index) => {
+            const x = padding + index * stepX;
+            const y = canvas.height - padding - (point.amount / maxValue * chartHeight);
+            
+            if (index === 0) {
+                ctx.moveTo(x, y);
+            } else {
+                ctx.lineTo(x, y);
+            }
+            
+            // Draw points
+            ctx.fillStyle = '#3b82f6';
+            ctx.fillRect(x - 3, y - 3, 6, 6);
+        });
+        
+        ctx.stroke();
+        
+        // Draw labels
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        
+        data.forEach((point, index) => {
+            const x = padding + index * stepX;
+            ctx.fillText(point.month, x, canvas.height - padding + 20);
+        });
+    }
+</script>
+{% endif %}
+{% endblock %}
